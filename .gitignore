@@ -27,6 +27,7 @@ Homestead.yaml
 Thumbs.db
 # Local AI runtime state
 .atl/
+.gentle-ai-backup/
 opencode.json
 .codegraph/
 /.agents/skills/
