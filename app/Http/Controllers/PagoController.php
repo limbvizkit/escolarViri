@@ -16,6 +16,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Maatwebsite\Excel\Facades\Excel;
 
@@ -94,7 +95,14 @@ class PagoController extends Controller
     {
         $validated = $request->validate($this->reglas(), $this->mensajes());
 
-        Pago::create($validated);
+        try {
+            Pago::create($validated);
+        } catch (QueryException) {
+            return redirect()
+                ->route('pagos.create')
+                ->withInput()
+                ->with('error', 'No se pudo guardar: ya existe un pago de ese mes para el alumno seleccionado.');
+        }
 
         return redirect()->route('pagos.index')
             ->with('success', 'Pago registrado correctamente.');
@@ -123,9 +131,16 @@ class PagoController extends Controller
     {
         $this->authorize('update', $pago);
 
-        $validated = $request->validate($this->reglas(), $this->mensajes());
+        $validated = $request->validate($this->reglas($pago), $this->mensajes());
 
-        $pago->update($validated);
+        try {
+            $pago->update($validated);
+        } catch (QueryException) {
+            return redirect()
+                ->route('pagos.edit', $pago)
+                ->withInput()
+                ->with('error', 'No se pudo guardar: ya existe un pago de ese mes para el alumno seleccionado.');
+        }
 
         return redirect()->route('pagos.index')
             ->with('success', 'Pago actualizado correctamente.');
@@ -390,10 +405,16 @@ class PagoController extends Controller
         return ['id', 'alumno_id', 'mes', 'fecha', 'entrada_8am', 'pronto_pago', 'pago_normal', 'talleres', 'lunch', 'cursos', 'fotos', 'horario_extendido', 'inscripcion', 'reinscripcion', 'materiales', 'natgeo', 'entrevista', 'forma_pago_id'];
     }
 
-    private function reglas(): array
+    private function reglas(?Pago $pago = null): array
     {
         return [
-            'alumno_id' => ['required', 'exists:alumnos,id'],
+            'alumno_id' => [
+                'required',
+                'exists:alumnos,id',
+                Rule::unique('pagos', 'alumno_id')
+                    ->where(fn ($query) => $query->where('mes', (string) request()->input('mes')))
+                    ->ignore($pago?->getKey()),
+            ],
             'mes' => ['required', 'regex:/^\d{4}-\d{2}$/'],
             'fecha' => ['nullable', 'date'],
             'entrada_8am' => ['nullable', 'numeric', 'min:0'],
@@ -417,6 +438,7 @@ class PagoController extends Controller
     {
         return [
             'alumno_id.required' => 'Selecciona un alumno.',
+            'alumno_id.unique' => 'Ya existe un pago de ese mes para el alumno seleccionado.',
             'mes.required' => 'Indica el mes del pago.',
             'mes.regex' => 'El formato del mes es inválido.',
         ];

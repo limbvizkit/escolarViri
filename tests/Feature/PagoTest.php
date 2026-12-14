@@ -279,6 +279,105 @@ class PagoTest extends TestCase
         $response->assertSee('data-bloqueado="1"', false);
     }
 
+    public function test_no_permite_registrar_un_pago_duplicado_para_el_mismo_alumno_y_mes(): void
+    {
+        $grado = GradoEscolar::create(['nombre' => 'Primaria', 'slug' => 'primaria']);
+        $alumno = Alumno::create([
+            'grado_escolar_id' => $grado->id,
+            'nombre' => 'Ana',
+            'apellido_paterno' => 'Garcia',
+        ]);
+
+        Pago::create([
+            'alumno_id' => $alumno->id,
+            'mes' => '2026-12',
+            'pronto_pago' => 120,
+        ]);
+
+        $response = $this
+            ->actingAs(User::factory()->admin()->create())
+            ->from(route('pagos.create'))
+            ->post(route('pagos.store'), [
+                'alumno_id' => $alumno->id,
+                'mes' => '2026-12',
+                'fecha' => '2026-12-07',
+                'pronto_pago' => 8100,
+            ]);
+
+        $response->assertRedirect(route('pagos.create'));
+        $response->assertSessionHasErrors('alumno_id');
+        $this->assertDatabaseCount('pagos', 1);
+    }
+
+    public function test_no_permite_actualizar_un_pago_a_un_mes_ya_registrado_para_el_alumno(): void
+    {
+        $grado = GradoEscolar::create(['nombre' => 'Primaria', 'slug' => 'primaria']);
+        $alumno = Alumno::create([
+            'grado_escolar_id' => $grado->id,
+            'nombre' => 'Ana',
+            'apellido_paterno' => 'Garcia',
+        ]);
+
+        $pago = Pago::create([
+            'alumno_id' => $alumno->id,
+            'mes' => '2026-11',
+            'pronto_pago' => 120,
+        ]);
+
+        Pago::create([
+            'alumno_id' => $alumno->id,
+            'mes' => '2026-12',
+            'pronto_pago' => 130,
+        ]);
+
+        $response = $this
+            ->actingAs(User::factory()->admin()->create())
+            ->from(route('pagos.edit', $pago))
+            ->put(route('pagos.update', $pago), [
+                'alumno_id' => $alumno->id,
+                'mes' => '2026-12',
+                'pronto_pago' => 120,
+            ]);
+
+        $response->assertRedirect(route('pagos.edit', $pago));
+        $response->assertSessionHasErrors('alumno_id');
+        $this->assertSame('2026-11', $pago->fresh()->mes);
+    }
+
+    public function test_registra_un_pago_nuevo_correctamente(): void
+    {
+        $grado = GradoEscolar::create(['nombre' => 'Primaria', 'slug' => 'primaria']);
+        $alumno = Alumno::create([
+            'grado_escolar_id' => $grado->id,
+            'nombre' => 'Ana',
+            'apellido_paterno' => 'Garcia',
+        ]);
+
+        $response = $this
+            ->actingAs(User::factory()->admin()->create())
+            ->post(route('pagos.store'), [
+                'alumno_id' => $alumno->id,
+                'mes' => '2026-12',
+                'fecha' => '2026-12-07',
+                'pronto_pago' => 8100,
+                'pago_normal' => '',
+                'inscripcion' => '',
+                'reinscripcion' => '',
+                'materiales' => '',
+                'entrevista' => '',
+                'natgeo' => '',
+                'fotos' => '',
+            ]);
+
+        $response->assertRedirect(route('pagos.index'));
+        $response->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('pagos', [
+            'alumno_id' => $alumno->id,
+            'mes' => '2026-12',
+            'pronto_pago' => 8100,
+        ]);
+    }
+
     public function test_el_campo_entrada_8am_esta_bloqueado_en_el_modulo_de_pagos(): void
     {
         $grado = GradoEscolar::create(['nombre' => 'Primaria', 'slug' => 'primaria']);
