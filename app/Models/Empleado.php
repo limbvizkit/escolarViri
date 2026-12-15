@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BuscaPorNombre;
 use App\Models\Concerns\ConEstatus;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -10,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Empleado extends Model
 {
+    use BuscaPorNombre;
     use ConEstatus;
     use HasFactory;
 
@@ -62,17 +64,15 @@ class Empleado extends Model
             return $query;
         }
 
-        $like = '%'.trim($busqueda).'%';
-
-        return $query->where(function ($q) use ($like) {
-            $q->where('nombre', 'like', $like)
-                ->orWhere('apellido_paterno', 'like', $like)
-                ->orWhere('apellido_materno', 'like', $like)
-                ->orWhere('email', 'like', $like)
-                ->orWhere('telefono', 'like', $like)
-                ->orWhere('telefono_personal', 'like', $like)
-                ->orWhere('puesto', 'like', $like)
-                ->orWhere('curp', 'like', $like);
-        });
+        return static::aplicarTerminosDeBusqueda($query, $busqueda, [
+            'nombre',
+            'apellido_paterno',
+            'apellido_materno',
+            'email',
+            'telefono',
+            'telefono_personal',
+            'puesto',
+            'curp',
+        ]);
     }
 }
