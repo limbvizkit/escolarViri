@@ -56,11 +56,13 @@ class PagoTaller extends Model
 
         $like = '%'.trim($busqueda).'%';
 
-        return $query->where(function ($q) use ($like) {
-            $q->whereHas('alumno', function ($sub) use ($like) {
-                $sub->where('nombre', 'like', $like)
-                    ->orWhere('apellido_paterno', 'like', $like)
-                    ->orWhere('apellido_materno', 'like', $like);
+        return $query->where(function ($q) use ($busqueda, $like) {
+            $q->whereHas('alumno', function ($sub) use ($busqueda) {
+                Alumno::aplicarTerminosDeBusqueda($sub, $busqueda, [
+                    'nombre',
+                    'apellido_paterno',
+                    'apellido_materno',
+                ]);
             })->orWhereHas('taller', fn ($sub) => $sub->where('nombre', 'like', $like));
         });
     }

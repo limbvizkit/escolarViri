@@ -120,11 +120,14 @@ class Adeudo extends Model
 
         $like = '%'.trim($busqueda).'%';
 
-        return $query->where(function ($q) use ($like) {
+        return $query->where(function ($q) use ($busqueda, $like) {
             $q->where('concepto', 'like', $like)
-                ->orWhereHas('alumno', function ($alumno) use ($like) {
-                    $alumno->where('nombre', 'like', $like)
-                        ->orWhere('apellido_paterno', 'like', $like);
+                ->orWhereHas('alumno', function ($alumno) use ($busqueda) {
+                    Alumno::aplicarTerminosDeBusqueda($alumno, $busqueda, [
+                        'nombre',
+                        'apellido_paterno',
+                        'apellido_materno',
+                    ]);
                 });
         });
     }

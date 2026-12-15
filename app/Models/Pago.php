@@ -88,12 +88,12 @@ class Pago extends Model
             return $query;
         }
 
-        $like = '%'.trim($busqueda).'%';
-
-        return $query->whereHas('alumno', function ($q) use ($like) {
-            $q->where('nombre', 'like', $like)
-                ->orWhere('apellido_paterno', 'like', $like)
-                ->orWhere('apellido_materno', 'like', $like);
+        return $query->whereHas('alumno', function ($q) use ($busqueda) {
+            Alumno::aplicarTerminosDeBusqueda($q, $busqueda, [
+                'nombre',
+                'apellido_paterno',
+                'apellido_materno',
+            ]);
         });
     }
 }
